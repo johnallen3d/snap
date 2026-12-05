@@ -67,6 +67,14 @@ snap eval "Does this follow Conventional Commits?" "feat: add login"
 snap eval "Rate PR test discipline" -l "violates policy" -l "minor issues" -l "follows policy" < diff.txt
 ```
 
+### `snap extract [-F NAME[:TYPE][=INSTRUCTIONS]...] [--schema FILE] [INPUT]`
+
+Structured field extraction (`@cf/cloudflare/clairic`, `text` | `number` | `list`). Prints extracted `{field: value}` JSON by default, or full `value` + `span`/`spans` + `p_null` with `--json`.
+
+```sh
+snap extract --json -F invoice_number -F total:number="Amount due" -F contacts:list < invoice.txt
+```
+
 ## Exit Codes
 
 - `0`: positive / matched / safe / pass

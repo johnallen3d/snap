@@ -14,6 +14,8 @@ pub enum Model {
     ClefFlash,
     #[value(name = "clef")]
     Clef,
+    #[value(skip)]
+    Clairic,
 }
 
 impl Model {
@@ -22,6 +24,7 @@ impl Model {
         match self {
             Self::ClefFlash => "clef-flash",
             Self::Clef => "clef",
+            Self::Clairic => "clairic",
         }
     }
 
@@ -30,6 +33,7 @@ impl Model {
         match self {
             Self::ClefFlash => "@cf/cloudflare/clef-flash",
             Self::Clef => "@cf/cloudflare/clef",
+            Self::Clairic => "@cf/cloudflare/clairic",
         }
     }
 }
@@ -143,7 +147,11 @@ impl ClefClient {
         )
     }
 
-    pub fn run(&self, model: Model, request: &ClefRequest) -> Result<(ClefResult, f64), ClefError> {
+    pub(crate) fn post_json<T: Serialize>(
+        &self,
+        model: Model,
+        request: &T,
+    ) -> Result<(Value, f64), ClefError> {
         let url = self.endpoint_url(model);
         let started = Instant::now();
         let mut response = self
@@ -177,13 +185,18 @@ impl ClefClient {
 
         let payload: Value =
             serde_json::from_str(&body).map_err(|err| ClefError::Json(err.to_string()))?;
+        Ok((payload, latency_ms))
+    }
+
+    pub fn run(&self, model: Model, request: &ClefRequest) -> Result<(ClefResult, f64), ClefError> {
+        let (payload, latency_ms) = self.post_json(model, request)?;
         let parsed = parse_clef_response(payload)?;
         Ok((parsed, latency_ms))
     }
 }
 
-pub fn parse_clef_response(payload: Value) -> Result<ClefResult, ClefError> {
-    let inner = if let Some(success) = payload.get("success") {
+pub(crate) fn unwrap_envelope(payload: Value) -> Result<Value, ClefError> {
+    if let Some(success) = payload.get("success") {
         if success.as_bool() != Some(true) {
             let errors = payload
                 .get("errors")
@@ -193,10 +206,14 @@ pub fn parse_clef_response(payload: Value) -> Result<ClefResult, ClefError> {
         payload
             .get("result")
             .cloned()
-            .ok_or_else(|| ClefError::Schema("envelope missing 'result' object".to_string()))?
+            .ok_or_else(|| ClefError::Schema("envelope missing 'result' object".to_string()))
     } else {
-        payload
-    };
+        Ok(payload)
+    }
+}
+
+pub fn parse_clef_response(payload: Value) -> Result<ClefResult, ClefError> {
+    let inner = unwrap_envelope(payload)?;
 
     let result: ClefResult =
         serde_json::from_value(inner).map_err(|err| ClefError::Schema(err.to_string()))?;
