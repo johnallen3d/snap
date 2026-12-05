@@ -75,6 +75,20 @@ Structured field extraction (`@cf/cloudflare/clairic`, `text` | `number` | `list
 snap extract --json -F invoice_number -F total:number="Amount due" -F contacts:list < invoice.txt
 ```
 
+### `snap gh issue|pr|thread [TARGET]`
+
+GitHub triage gates. `TARGET` is a number or URL fetched with `gh`; omit it to read stdin or `--file`.
+
+- `issue`: extracts caller-defined `-F`/`-R/--required-field`/`--schema` fields (`clairic`), then classifies `ready_for_agent` / `needs_clarification` / `human_only` and optional `--label` candidates (`clef`, gated on `top_prob >= --threshold`). A missing required field forces `needs_clarification`. Exit `0` ready, `1` not ready, `3` escalate.
+- `pr`: classifies status (`ready_to_merge`, `needs_rebase`, `ci_broken`, `awaiting_human`, `unaddressed_comments`), `safe_to_auto_merge`, and a 0..3 `risk_score` (`clef`). Draft, non-open, conflicting/dirty/behind, failing/pending checks, or `CHANGES_REQUESTED` always block. Stdin takes `gh pr view --json` output with an optional `checks` array; `--diff FILE` reviews a local diff. Exit `0` auto-merge, `1` blocked, `3` needs human.
+- `thread`: drops non-actionable comments (`clef-flash`), then extracts `change_requests`, `decisions`, `blocking_questions`, and `referenced_files` (`clairic`). Use `--pr` for numeric PR targets.
+
+```sh
+snap gh issue 42 -R repro_steps -R expected_behavior --label bug --label feature
+snap gh pr 57 --json
+snap gh thread --pr 57
+```
+
 ## Exit Codes
 
 - `0`: positive / matched / safe / pass

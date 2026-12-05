@@ -1,6 +1,7 @@
 mod clef;
 mod decision;
 mod extract;
+mod gh;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -53,7 +54,7 @@ struct GlobalOpts {
     model: Option<Model>,
 
     /// HTTP timeout in seconds
-    #[arg(long, default_value_t = 15, global = true)]
+    #[arg(long, default_value_t = 60, global = true)]
     timeout: u64,
 
     /// Cloudflare API base URL
@@ -166,6 +167,12 @@ enum Command {
 
         /// Input text (omit or pass '-' to read from stdin)
         input: Option<String>,
+    },
+
+    /// GitHub issue, PR, and thread triage gates
+    Gh {
+        #[command(subcommand)]
+        command: gh::GhCommand,
     },
 }
 
@@ -298,6 +305,7 @@ fn run(cli: Cli) -> Result<i32, String> {
             schema,
             input,
         } => run_extract(&global, &fields, schema.as_deref(), input.as_deref()),
+        Command::Gh { command } => gh::run(&global, command),
     }
 }
 
